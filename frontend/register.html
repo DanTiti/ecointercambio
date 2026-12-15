@@ -6,6 +6,27 @@
   <title>ReÚtiles - Registro</title>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    .twofa-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 12px 0 18px 0;
+      font-size: 0.9rem;
+      line-height: 1.35;
+      text-align: left;
+    }
+
+    .twofa-option input[type="checkbox"] {
+      width: auto;
+      margin-top: 3px;
+      cursor: pointer;
+    }
+
+    .twofa-option label {
+      cursor: pointer;
+    }
+  </style>
 </head>
 <body>
   <div class="navbar">
@@ -32,6 +53,14 @@
           <input type="password" name="password" id="password" placeholder="Contraseña" required>
           <i class="fas fa-eye toggle-password" id="toggleIcon"></i>
         </div>
+
+        <div class="twofa-option">
+          <input type="checkbox" id="dosPasosActivo" name="dos_pasos_activo">
+          <label for="dosPasosActivo">
+            Activar verificación en dos pasos (2FA) por correo al iniciar sesión (opcional)
+          </label>
+        </div>
+
         <button type="submit" id="registerBtn">Registrar</button>
       </form>
 
@@ -72,6 +101,7 @@
       const nickname = form.nickname.value;
       const email = form.email.value;
       const password = form.password.value;
+      const dos_pasos_activo = document.getElementById('dosPasosActivo').checked ? 1 : 0;
 
       try {
         const res = await fetch(`${backendURL}/api/auth/register`, {
@@ -79,7 +109,7 @@
           headers: { 
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({ nickname, email, password })
+          body: JSON.stringify({ nickname, email, password, dos_pasos_activo })
         });
 
         const data = await res.json();

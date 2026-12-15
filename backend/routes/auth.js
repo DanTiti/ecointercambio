@@ -28,11 +28,13 @@ async function verificarTurnstile(token) {
 
 router.post('/register', async (req, res) => {
   try {
-    const { nickname, email, password, turnstileToken } = req.body;
+    const { nickname, email, password, turnstileToken, dos_pasos_activo } = req.body;
 
-    const captchaValido = await verificarTurnstile(turnstileToken);
-    if (!captchaValido) {
-      return res.status(400).json({ error: 'Verifica el CAPTCHA antes de registrarte.' });
+    if (turnstileToken !== undefined || process.env.REQUIRE_REGISTER_TURNSTILE === 'true') {
+      const captchaValido = await verificarTurnstile(turnstileToken);
+      if (!captchaValido) {
+        return res.status(400).json({ error: 'Verifica el CAPTCHA antes de registrarte.' });
+      }
     }
 
     if (!nickname || !email || !password) {
@@ -44,19 +46,21 @@ router.post('/register', async (req, res) => {
       return res.status(409).json({ error: 'Ese correo ya está registrado.' });
     }
 
+    const activar2FA = dos_pasos_activo ? 1 : 0;
     const passwordHash = await bcrypt.hash(password, 10);
     const tokenVerificacion = crypto.randomBytes(32).toString('hex');
 
     await db.query(
-      `INSERT INTO usuarios (nickname, email, password, verificado, token_verificacion)
-       VALUES (?, ?, ?, 0, ?)`,
-      [nickname, email, passwordHash, tokenVerificacion]
+      `INSERT INTO usuarios (nickname, email, password, verificado, token_verificacion, dos_pasos_activo)
+       VALUES (?, ?, ?, 0, ?, ?)`,
+      [nickname, email, passwordHash, tokenVerificacion, activar2FA]
     );
 
     await sendVerificationEmail(email, nickname, tokenVerificacion);
 
     return res.status(201).json({
-      message: 'Registro exitoso. Revisa tu correo para verificar tu cuenta.'
+      message: 'Registro exitoso. Revisa tu correo para verificar tu cuenta.',
+      dos_pasos_activo: Boolean(activar2FA)
     });
   } catch (error) {
     console.error('❌ Error en /register:', error);
@@ -126,7 +130,7 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ error: 'Primero verifica tu correo electrónico.' });
     }
 
-    if (usuario.dos_pasos_activo) {
+    if (Number(usuario.dos_pasos_activo) === 1) {
       const codigo = String(crypto.randomInt(100000, 999999));
       const expira = new Date(Date.now() + 10 * 60 * 1000);
 
@@ -147,10 +151,13 @@ router.post('/login', async (req, res) => {
 
     return res.json({
       requires2FA: false,
+      userId: usuario.id,
+      nickname: usuario.nickname,
       user: {
         id: usuario.id,
         nickname: usuario.nickname,
-        email: usuario.email
+        email: usuario.email,
+        dos_pasos_activo: false
       }
     });
   } catch (error) {
@@ -161,16 +168,20 @@ router.post('/login', async (req, res) => {
 
 router.post('/verify-2fa', async (req, res) => {
   try {
-    const { userId, codigo } = req.body;
-    if (!userId || !codigo) {
+    const { userId, email, codigo } = req.body;
+    if ((!userId && !email) || !codigo) {
       return res.status(400).json({ error: 'Ingresa el código de 6 dígitos.' });
     }
 
-    const [usuarios] = await db.query(
-      `SELECT id, nickname, email, codigo_2fa, expira_2fa
-       FROM usuarios WHERE id = ?`,
-      [userId]
-    );
+    const [usuarios] = userId
+      ? await db.query(
+          'SELECT id, nickname, email, codigo_2fa, expira_2fa FROM usuarios WHERE id = ?',
+          [userId]
+        )
+      : await db.query(
+          'SELECT id, nickname, email, codigo_2fa, expira_2fa FROM usuarios WHERE email = ?',
+          [email]
+        );
 
     if (usuarios.length === 0) {
       return res.status(404).json({ error: 'Usuario no encontrado.' });
@@ -194,15 +205,85 @@ router.post('/verify-2fa', async (req, res) => {
     );
 
     return res.json({
+      userId: usuario.id,
+      nickname: usuario.nickname,
       user: {
         id: usuario.id,
         nickname: usuario.nickname,
-        email: usuario.email
+        email: usuario.email,
+        dos_pasos_activo: true
       }
     });
   } catch (error) {
     console.error('❌ Error en /verify-2fa:', error);
     return res.status(500).json({ error: 'Error al verificar el código 2FA.' });
+  }
+});
+
+router.get('/2fa-status', async (req, res) => {
+  try {
+    const { userId } = req.query;
+    if (!userId) {
+      return res.status(400).json({ error: 'Falta userId.' });
+    }
+
+    const [usuarios] = await db.query(
+      'SELECT id, email, dos_pasos_activo FROM usuarios WHERE id = ?',
+      [userId]
+    );
+
+    if (usuarios.length === 0) {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
+
+    return res.json({
+      dos_pasos_activo: Number(usuarios[0].dos_pasos_activo) === 1,
+      email: usuarios[0].email
+    });
+  } catch (error) {
+    console.error('❌ Error en GET /2fa-status:', error);
+    return res.status(500).json({ error: 'No se pudo consultar el estado del 2FA.' });
+  }
+});
+
+router.post('/toggle-2fa', async (req, res) => {
+  try {
+    const { userId, activar, password } = req.body;
+    if (!userId || typeof activar !== 'boolean' || !password) {
+      return res.status(400).json({
+        error: 'Indica userId, el estado deseado y tu contraseña actual.'
+      });
+    }
+
+    const [usuarios] = await db.query(
+      'SELECT id, password FROM usuarios WHERE id = ?',
+      [userId]
+    );
+
+    if (usuarios.length === 0) {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
+
+    const passwordOk = await bcrypt.compare(password, usuarios[0].password);
+    if (!passwordOk) {
+      return res.status(401).json({ error: 'Contraseña incorrecta.' });
+    }
+
+    const nuevoEstado = activar ? 1 : 0;
+    await db.query(
+      'UPDATE usuarios SET dos_pasos_activo = ?, codigo_2fa = NULL, expira_2fa = NULL WHERE id = ?',
+      [nuevoEstado, usuarios[0].id]
+    );
+
+    return res.json({
+      dos_pasos_activo: activar,
+      message: activar
+        ? 'Verificación en dos pasos activada para futuros inicios de sesión.'
+        : 'Verificación en dos pasos desactivada.'
+    });
+  } catch (error) {
+    console.error('❌ Error en POST /toggle-2fa:', error);
+    return res.status(500).json({ error: 'No se pudo actualizar la configuración 2FA.' });
   }
 });
 
