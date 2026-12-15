@@ -1,5 +1,5 @@
-const mysql = require('mysql2/promise');
-const dotenv = require('dotenv');
+/* const mysql = require("mysql2/promise");
+require("dotenv").config();
 
 dotenv.config();
 
@@ -14,13 +14,21 @@ const db = mysql.createPool({
   queueLimit: 0
 });
 
-db.getConnection()
-  .then(connection => {
-    console.log('✅ Conexión exitosa a la base de datos (Aiven/XAMPP)');
-    connection.release();
-  })
-  .catch(err => {
-    console.error('❌ Error al conectar a la base de datos:', err.message);
-  });
+console.log("Pool MySQL listo");
 
 module.exports = db;
+ */
+
+const mysql = require('mysql2');
+
+const pool = mysql.createPool({
+  host: process.env.DB_HOST || '127.0.0.1',
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME || 'ecointercambio',
+  port: process.env.DB_PORT || 3306,
+  // ESTO DETECTA SI ESTÁS EN RENDER O EN TU PC:
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
+});
+
+module.exports = pool;

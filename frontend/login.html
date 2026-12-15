@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <style>
-    /* Estilo profesional y centrado */
     .forgot-link-container {
       text-align: center;
       margin: 15px 0 20px 0;
@@ -57,6 +56,14 @@
         <button type="submit" id="loginBtn">Entrar</button>
       </form>
 
+      <form id="twoFactorForm" style="display: none;">
+        <p style="font-size: 0.9rem; margin-bottom: 12px; text-align: center;">
+          Ingresa el código de 6 dígitos enviado a tu correo.
+        </p>
+        <input type="text" name="codigo2fa" id="codigo2fa" maxlength="6" pattern="\d{6}" placeholder="Código de 6 dígitos" required>
+        <button type="submit" id="verify2faBtn">Verificar código</button>
+      </form>
+
       <div class="link">
         ¿No tienes cuenta? <a href="register.html">Regístrate aquí</a>
       </div>
@@ -65,6 +72,9 @@
   
   <script src="js/notificaciones.js"></script>
   <script>
+    const URL_API = 'https://ecointercambio-backend-0ts7.onrender.com';
+    let correoPendiente2FA = '';
+
     const toggleIcon = document.getElementById('toggleIcon');
     const passwordInput = document.getElementById('password');
 
@@ -75,45 +85,93 @@
         this.classList.toggle('fa-eye-slash');
       });
     }
+
+    function mostrarError(mensaje) {
+      const errorMsg = document.getElementById('errorMsg');
+      const errorText = document.getElementById('errorText');
+      errorText.innerText = mensaje;
+      errorMsg.style.display = 'flex';
+    }
+
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       
-      const errorMsg = document.getElementById('errorMsg');
-      const errorText = document.getElementById('errorText');
       const loginBtn = document.getElementById('loginBtn');
-      
-      loginBtn.innerText = "Cargando...";
+      loginBtn.innerText = 'Cargando...';
       loginBtn.disabled = true;
-      errorMsg.style.display = 'none';
+      document.getElementById('errorMsg').style.display = 'none';
 
       const form = e.target;
-      const email = form.email.value;
+      const email = form.email.value.trim();
       const password = form.password.value;
 
       try {
-        const res = await fetch('https://ecointercambio-backend-0ts7.onrender.com/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
+        const res = await fetch(`${URL_API}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        const data = await res.json();
+
+        if (res.ok && data.requiere2FA) {
+          correoPendiente2FA = data.email || email;
+          form.style.display = 'none';
+          document.getElementById('twoFactorForm').style.display = 'block';
+          document.getElementById('codigo2fa').focus();
+          loginBtn.innerText = 'Entrar';
+          loginBtn.disabled = false;
+          return;
+        }
+
+        if (res.ok) {
+          localStorage.setItem('userId', data.userId);
+          localStorage.setItem('nickname', data.nickname);
+          window.location.href = 'inicio.html';
+        } else {
+          mostrarError(data.error || 'Error al iniciar sesión');
+          loginBtn.innerText = 'Entrar';
+          loginBtn.disabled = false;
+        }
+      } catch (err) {
+        mostrarError('Error de conexión con el servidor');
+        loginBtn.innerText = 'Entrar';
+        loginBtn.disabled = false;
+      }
+    });
+
+    document.getElementById('twoFactorForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const verifyBtn = document.getElementById('verify2faBtn');
+      const codigo = document.getElementById('codigo2fa').value.trim();
+
+      verifyBtn.innerText = 'Verificando...';
+      verifyBtn.disabled = true;
+      document.getElementById('errorMsg').style.display = 'none';
+
+      try {
+        const res = await fetch(`${URL_API}/api/auth/verify-2fa`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: correoPendiente2FA, codigo })
         });
 
         const data = await res.json();
 
         if (res.ok) {
-          localStorage.setItem("userId", data.userId);
-          localStorage.setItem("nickname", data.nickname);
-          window.location.href = "inicio.html";
+          localStorage.setItem('userId', data.userId);
+          localStorage.setItem('nickname', data.nickname);
+          window.location.href = 'inicio.html';
         } else {
-          errorText.innerText = data.error || "Error al iniciar sesión";
-          errorMsg.style.display = 'flex';
-          loginBtn.innerText = "Entrar";
-          loginBtn.disabled = false;
+          mostrarError(data.error || 'Código inválido');
+          verifyBtn.innerText = 'Verificar código';
+          verifyBtn.disabled = false;
         }
       } catch (err) {
-        errorText.innerText = "Error de conexión con el servidor";
-        errorMsg.style.display = 'flex';
-        loginBtn.innerText = "Entrar";
-        loginBtn.disabled = false;
+        mostrarError('Error de conexión con el servidor');
+        verifyBtn.innerText = 'Verificar código';
+        verifyBtn.disabled = false;
       }
     });
   </script>

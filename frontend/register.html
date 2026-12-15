@@ -42,6 +42,7 @@
   </div>
 
   <script>
+    const backendURL = 'https://ecointercambio-backend-0ts7.onrender.com';
     const toggleIcon = document.getElementById('toggleIcon');
     const passwordInput = document.getElementById('password');
 
@@ -71,14 +72,12 @@
       const nickname = form.nickname.value;
       const email = form.email.value;
       const password = form.password.value;
-      const backendURL = 'https://override-affluent-purgatory.ngrok-free.dev';
 
       try {
         const res = await fetch(`${backendURL}/api/auth/register`, {
           method: 'POST',
           headers: { 
-            'Content-Type': 'application/json',
-            'ngrok-skip-browser-warning': 'true' 
+            'Content-Type': 'application/json'
           },
           body: JSON.stringify({ nickname, email, password })
         });
