@@ -1,177 +1,165 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ReÚtiles - Login</title>
-  <link rel="stylesheet" href="css/styles.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iniciar sesión — ReÚtiles</title>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
   <style>
-    .forgot-link-container {
-      text-align: center;
-      margin: 15px 0 20px 0;
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f3f4f6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
     }
-    .forgot-link {
-      font-size: 0.9rem;
-      color: #1e88e5;
-      text-decoration: none;
-      transition: all 0.2s ease;
-      font-weight: 500;
+    .card {
+      background: #fff;
+      padding: 28px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 380px;
     }
-    .forgot-link:hover {
-      color: #1565c0;
-      text-decoration: underline;
+    h2 { margin-top: 0; color: #16a34a; text-align: center; }
+    label { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      margin-top: 6px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 14px;
     }
+    button {
+      width: 100%;
+      margin-top: 16px;
+      padding: 11px;
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg { margin-top: 12px; font-size: 13px; text-align: center; }
+    .links { margin-top: 16px; display: flex; justify-content: space-between; font-size: 13px; }
+    .links a { color: #2563eb; text-decoration: none; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <div class="navbar">
-    <div class="nav-container">
-      <div class="logo-container">
-        <h1>ReÚtiles</h1>
-      </div>
+  <div class="card">
+    <h2>ReÚtiles</h2>
+
+    <form id="loginForm">
+      <label for="email">Correo electrónico</label>
+      <input type="email" id="email" required placeholder="tu@correo.com" />
+
+      <label for="password">Contraseña</label>
+      <input type="password" id="password" required placeholder="••••••••" />
+
+      <div
+        class="cf-turnstile"
+        data-sitekey="0x4AAAAAAGwSzBUGOK-z-s0Q"
+        style="margin: 14px auto; display: flex; justify-content: center;"
+      ></div>
+
+      <button type="submit" id="loginBtn">Entrar</button>
+    </form>
+
+    <form id="twoFactorForm" class="hidden">
+      <p style="font-size: 14px; text-align: center; margin-top: 0;">
+        Ingresa el código de 6 dígitos enviado a tu correo.
+      </p>
+      <label for="codigo2fa">Código 2FA</label>
+      <input type="text" id="codigo2fa" maxlength="6" required placeholder="123456" />
+      <button type="submit" id="verify2faBtn">Verificar código</button>
+    </form>
+
+    <div id="mensaje" class="msg"></div>
+
+    <div class="links">
+      <a href="forgot-password.html">¿Olvidaste tu contraseña?</a>
+      <a href="register.html">Crear cuenta</a>
     </div>
   </div>
 
-  <div class="wrapper">
-    <div class="container-inigistro">
-      <h2>Iniciar Sesión</h2>
-      
-      <div id="errorMsg" class="error-container">
-        <i class="fas fa-exclamation-circle"></i>
-        <span id="errorText"></span>
-      </div>
-
-      <form id="loginForm">
-        <input type="email" name="email" placeholder="Correo electrónico" required>
-        <div class="password-wrapper">
-          <input type="password" name="password" id="password" placeholder="Contraseña" required>
-          <i class="fas fa-eye toggle-password" id="toggleIcon"></i>
-        </div>
-        
-        <div class="forgot-link-container">
-          <a href="forgot-password.html" class="forgot-link">¿Olvidaste tu contraseña?</a>
-        </div>
-
-        <button type="submit" id="loginBtn">Entrar</button>
-      </form>
-
-      <form id="twoFactorForm" style="display: none;">
-        <p style="font-size: 0.9rem; margin-bottom: 12px; text-align: center;">
-          Ingresa el código de 6 dígitos enviado a tu correo.
-        </p>
-        <input type="text" name="codigo2fa" id="codigo2fa" maxlength="6" pattern="\d{6}" placeholder="Código de 6 dígitos" required>
-        <button type="submit" id="verify2faBtn">Verificar código</button>
-      </form>
-
-      <div class="link">
-        ¿No tienes cuenta? <a href="register.html">Regístrate aquí</a>
-      </div>
-    </div>
-  </div>
-  
-  <script src="js/notificaciones.js"></script>
   <script>
-    const URL_API = 'https://ecointercambio-backend-0ts7.onrender.com';
-    let correoPendiente2FA = '';
+    const API_URL = 'https://ecointercambio-backend-0ts7.onrender.com';
+    const loginForm = document.getElementById('loginForm');
+    const twoFactorForm = document.getElementById('twoFactorForm');
+    const mensajeEl = document.getElementById('mensaje');
+    let pendingUserId = null;
 
-    const toggleIcon = document.getElementById('toggleIcon');
-    const passwordInput = document.getElementById('password');
-
-    if (toggleIcon && passwordInput) {
-      toggleIcon.addEventListener('click', function () {
-        const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
-        passwordInput.setAttribute('type', type);
-        this.classList.toggle('fa-eye-slash');
-      });
-    }
-
-    function mostrarError(mensaje) {
-      const errorMsg = document.getElementById('errorMsg');
-      const errorText = document.getElementById('errorText');
-      errorText.innerText = mensaje;
-      errorMsg.style.display = 'flex';
-    }
-
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      
-      const loginBtn = document.getElementById('loginBtn');
-      loginBtn.innerText = 'Cargando...';
-      loginBtn.disabled = true;
-      document.getElementById('errorMsg').style.display = 'none';
+      mensajeEl.textContent = '';
 
-      const form = e.target;
-      const email = form.email.value.trim();
-      const password = form.password.value;
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const turnstileToken = loginForm.querySelector('[name="cf-turnstile-response"]')?.value || '';
 
       try {
-        const res = await fetch(`${URL_API}/api/auth/login`, {
+        const res = await fetch(`${API_URL}/api/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({ email, password, turnstileToken })
         });
-
         const data = await res.json();
 
-        if (res.ok && data.requiere2FA) {
-          correoPendiente2FA = data.email || email;
-          form.style.display = 'none';
-          document.getElementById('twoFactorForm').style.display = 'block';
-          document.getElementById('codigo2fa').focus();
-          loginBtn.innerText = 'Entrar';
-          loginBtn.disabled = false;
+        if (!res.ok) {
+          mensajeEl.style.color = '#dc2626';
+          mensajeEl.textContent = data.error || 'Error al iniciar sesión.';
+          if (window.turnstile) window.turnstile.reset();
           return;
         }
 
-        if (res.ok) {
-          localStorage.setItem('userId', data.userId);
-          localStorage.setItem('nickname', data.nickname);
-          window.location.href = 'inicio.html';
-        } else {
-          mostrarError(data.error || 'Error al iniciar sesión');
-          loginBtn.innerText = 'Entrar';
-          loginBtn.disabled = false;
+        if (data.requires2FA) {
+          pendingUserId = data.userId;
+          loginForm.classList.add('hidden');
+          twoFactorForm.classList.remove('hidden');
+          mensajeEl.style.color = '#16a34a';
+          mensajeEl.textContent = data.message || 'Código enviado a tu correo.';
+          return;
         }
+
+        localStorage.setItem('usuario', JSON.stringify(data.user));
+        window.location.href = 'inicio.html';
       } catch (err) {
-        mostrarError('Error de conexión con el servidor');
-        loginBtn.innerText = 'Entrar';
-        loginBtn.disabled = false;
+        mensajeEl.style.color = '#dc2626';
+        mensajeEl.textContent = 'Error de conexión con el servidor.';
       }
     });
 
-    document.getElementById('twoFactorForm').addEventListener('submit', async (e) => {
+    twoFactorForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-
-      const verifyBtn = document.getElementById('verify2faBtn');
+      mensajeEl.textContent = '';
       const codigo = document.getElementById('codigo2fa').value.trim();
 
-      verifyBtn.innerText = 'Verificando...';
-      verifyBtn.disabled = true;
-      document.getElementById('errorMsg').style.display = 'none';
-
       try {
-        const res = await fetch(`${URL_API}/api/auth/verify-2fa`, {
+        const res = await fetch(`${API_URL}/api/auth/verify-2fa`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: correoPendiente2FA, codigo })
+          body: JSON.stringify({ userId: pendingUserId, codigo })
         });
-
         const data = await res.json();
 
-        if (res.ok) {
-          localStorage.setItem('userId', data.userId);
-          localStorage.setItem('nickname', data.nickname);
-          window.location.href = 'inicio.html';
-        } else {
-          mostrarError(data.error || 'Código inválido');
-          verifyBtn.innerText = 'Verificar código';
-          verifyBtn.disabled = false;
+        if (!res.ok) {
+          mensajeEl.style.color = '#dc2626';
+          mensajeEl.textContent = data.error || 'Código inválido.';
+          return;
         }
+
+        localStorage.setItem('usuario', JSON.stringify(data.user));
+        window.location.href = 'inicio.html';
       } catch (err) {
-        mostrarError('Error de conexión con el servidor');
-        verifyBtn.innerText = 'Verificar código';
-        verifyBtn.disabled = false;
+        mensajeEl.style.color = '#dc2626';
+        mensajeEl.textContent = 'Error al validar el código.';
       }
     });
   </script>
